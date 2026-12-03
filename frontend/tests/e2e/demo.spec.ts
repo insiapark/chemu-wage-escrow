@@ -110,7 +110,7 @@ test("presenter bar shows the step, opens its screen, and keeps role and screen 
   await expect(bar).toContainText("시연 1/8");
   await page.getByRole("button", { name: "시연 설정" }).click();
   await expect(page.getByRole("button", { name: "급여일을 20초 뒤로 정하기" })).toBeDisabled();
-  await page.getByLabel("화면 위에 시연 단계와 바로 가기 보이기").uncheck();
+  await page.getByLabel("시연 단계와 바로 가기 보이기").uncheck();
   await page.getByRole("dialog").getByLabel("닫기", { exact: true }).click();
   await expect(bar).toHaveCount(0);
 });
