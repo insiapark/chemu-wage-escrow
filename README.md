@@ -2,13 +2,35 @@
 
 # 체무 · chemu-wage-escrow
 
-> **개발 앱:** [실행 방법과 시연 순서](frontend/README.md). `frontend/`에서 `npm.cmd ci`, `npm.cmd run dev`를 실행합니다. 기본 `/`는 목데이터 시연이고 `/sepolia`는 다헌님의 배포 컨트랙트와 실제 지갑을 연결하는 모드입니다. 토큰 승인·충전, WorkRecord 공동서명·보관, 지급과 온체인 지문 대조를 지원합니다.
-
-> **팀 리뷰:** [개발 전달 안내](docs/handoff/README.md) · [실제 지급과 JSON 검증 증빙](docs/demo-evidence/2026-11-28/README.md). 아래 제품 설명·화면 기획에는 아직 구현하지 않은 기능도 포함되어 있습니다. 현재 구현 범위는 전달 안내를 기준으로 확인합니다.
+[![CI](https://github.com/insiapark/chemu-wage-escrow/actions/workflows/ci.yml/badge.svg)](https://github.com/insiapark/chemu-wage-escrow/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Network: Sepolia testnet](https://img.shields.io/badge/network-Sepolia%20testnet-6b7280)
 
 **일한 날마다 그날 일당이 먼저 보관되고, 급여일에는 아무도 이체하지 않아도 알바생 계좌로 들어옵니다.**
 
 아르바이트 임금 체불을 막는 서비스입니다. 사장님이 근무를 확정하면 그날 일당이 원화 스테이블코인으로 보관되고, 급여일 오전 9시에 원화로 바뀌어 알바생 계좌로 들어갑니다. 원화 스테이블코인 그대로 받는 길은 법이 정비되면 열고, 지금은 시연에서만 보여 줍니다. BAY 18기 자율주제 2조 체무팀 프로젝트이고, 테스트넷의 모의 원화 토큰(KRWt)으로 시연합니다.
+
+## English summary
+
+chemu is an open-source wage escrow for part-time workers in Korea. When an employer confirms a shift, that day's wage is locked in an escrow contract. On payday a watcher script (`npm run release:watch -- --record <id> --send`), or anyone calling `release`, sends the locked wage to the worker. The contract has no early withdrawal path for a locked wage, both sides sign the same work record (EIP-712, ERC-1271 for smart accounts), and anyone can check a record against its on-chain fingerprint at `/verify` without logging in.
+
+- `frontend/`: Next.js 16 app with a wallet-free mock demo (`/`), a live Sepolia mode (`/sepolia`) and a record verifier (`/verify`). Built with wagmi and viem.
+- `contracts/`: `DailyWageEscrow.sol` (daily lock, co-signed confirmation, payday release) and `MockKRWt.sol` (mock KRW token), deployed on Sepolia.
+- Tests: unit tests for the wage rules and the Sepolia gateway (`npm test`), browser tests with Playwright (`npm run test:e2e`).
+- Status: testnet demo built for the BAY 18th cohort project. It moves no real money. Korean is the main language of the app and the docs; issues in English are welcome.
+
+## 바로 실행
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://127.0.0.1:3000
+npm test           # 금액 규칙과 Sepolia 연동 단위 테스트
+```
+
+- 기본 `/`는 지갑 없이 쓰는 목데이터 시연이고, `/sepolia`는 배포된 컨트랙트와 실제 지갑을 연결하는 모드입니다. 토큰 승인·충전, 근무 기록 공동 서명·보관, 급여일 지급과 온체인 지문 대조를 지원합니다.
+- 시연 순서는 [frontend/README.md](frontend/README.md), 구현 범위는 [개발 전달 안내](docs/handoff/README.md), 실제 지급 증빙은 [2026-11-28 증빙](docs/demo-evidence/2026-11-28/README.md)에 있습니다.
+- 아래 제품 설명과 화면 기획에는 아직 구현하지 않은 기능도 들어 있습니다. 지금 동작하는 범위는 개발 전달 안내를 기준으로 봅니다.
 
 | 지금 | 체무에서는 |
 |---|---|
@@ -143,7 +165,22 @@ v7 숫자는 휴대폰을 약 0.89배로 줄인 창(440x900)에서 잰 값이라
 
 세부 규칙은 정규 세션에서 확정합니다.
 
-## 기술 구성 (계획)
+## 기술 구성
+
+### 지금 동작하는 것
+
+| 부분 | 구현 | 위치 |
+|---|---|---|
+| 일당 보관과 급여일 지급 | `DailyWageEscrow`: 사장님이 미리 채운 돈에서 확정한 일당을 잠그고, 급여일이 지나면 `release`로 알바생에게 보냄. 잠긴 일당을 급여일 전에 꺼내는 함수는 없음 | `contracts/contracts/DailyWageEscrow.sol` |
+| 공동 서명 | EIP-712 근무 기록에 사장님과 알바생이 각자 서명. OpenZeppelin `SignatureChecker`로 일반 지갑과 ERC-1271 스마트 계정을 함께 확인, nonce로 재사용 차단 | 같은 파일, `frontend/src/lib/sepolia-gateway.ts` |
+| 결제 토큰 | 모의 원화 토큰 `MockKRWt` (ERC-20, 소수점 0) | `contracts/contracts/MockKRWt.sol` |
+| 시연 앱 | Next.js 16, React 19, wagmi, viem. 목데이터 시연, Sepolia 연동, 기록 맞춰 보기 | `frontend/` |
+| 급여일 실행기 | 지정한 기록(`--record`)의 급여일이 되면 `release`를 보내는 스크립트. 기본은 읽기 전용, `--send`일 때만 거래 전송 | `frontend/scripts/watch-payday.ts` |
+| 테스트 | 금액 규칙과 Sepolia 연동 단위 테스트, Playwright 브라우저 테스트, GitHub Actions CI | `frontend/tests/`, `.github/workflows/ci.yml` |
+
+Sepolia 배포 주소는 [contracts/README.md](contracts/README.md)에 있습니다.
+
+### 설계 참고
 
 | 부분 | 쓸 것 | 참고 |
 |---|---|---|
@@ -159,11 +196,11 @@ v7 숫자는 휴대폰을 약 0.89배로 줄인 창(440x900)에서 잰 값이라
 ## 폴더 구조
 
 ```
-contracts/   보관, 자동 입금, 서명 검증 컨트랙트
-backend/     출퇴근, 확정, 고친 기록, 명세서 API
-frontend/    알바생 앱, 사장님 앱, 기록 대조 페이지
-docs/        화면기획서, 문구와 그림 원칙, 오픈소스 참고, 3D 에셋, 화면 이미지
-scripts/     배포와 정산 검증 스크립트
+contracts/   일당 보관, 급여일 지급, 서명 검증 컨트랙트와 Sepolia 배포 정보
+frontend/    시연 앱(알바생, 사장님, 기록 맞춰 보기), 급여일 실행기, 테스트
+backend/     출퇴근, 확정, 고친 기록, 명세서 API 자리 (아직 비어 있음)
+docs/        화면기획서, 문구와 그림 원칙, 오픈소스 참고, 시연 증빙, 3D 에셋, 화면 이미지
+scripts/     화면 설계 점검 스크립트
 ```
 
 ## 팀
@@ -177,13 +214,13 @@ scripts/     배포와 정산 검증 스크립트
 | 정산 · 장부 설계 | 근로계약 조건, 장부 데이터, 예외 정산 |
 | 리서치 · QA · 발표 | 사례와 규제 조사, 테스트, 피칭 덱 |
 
-## 함께 작업하는 규칙
+## 함께 작업하기
 
-1. 이슈를 먼저 만들고 브랜치를 따서 작업합니다.
-2. 커밋 메시지는 `feat`, `fix`, `docs`, `test` 중 하나로 시작합니다.
-3. 컨트랙트를 바꾸면 테스트를 함께 올립니다.
-4. 병합 전에 다른 파트 한 명 이상의 리뷰를 받습니다.
-5. `main`에 직접 푸시하지 않습니다.
+이슈를 먼저 만들고 브랜치를 따서 작업하며, 병합 전에 다른 파트 한 명 이상의 리뷰를 받습니다. 개발 환경, 테스트, 커밋 규칙은 [기여 안내](CONTRIBUTING.md)에 있습니다. 보안 문제는 [보안 정책](SECURITY.md)에 따라 비공개로 알려 주세요.
+
+## 라이선스
+
+코드와 문서는 [MIT 라이선스](LICENSE)로 공개합니다. 3D 아이콘 일부는 [3dicons](https://github.com/realvjy/3dicons)(CC0)입니다.
 
 ## 아직 정하지 않은 것
 

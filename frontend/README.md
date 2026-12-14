@@ -7,7 +7,7 @@
 Node.js 20.9 이상(권장 22 또는 24)이 필요합니다.
 
 ```powershell
-cd D:\bay_project\자유주제\chemu-wage-escrow\frontend
+cd frontend
 npm.cmd ci
 npm.cmd run dev
 ```

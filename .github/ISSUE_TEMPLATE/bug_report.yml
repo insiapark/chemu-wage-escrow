@@ -1,0 +1,37 @@
+name: 버그 제보 / Bug report
+description: 시연 앱이나 컨트랙트가 예상과 다르게 움직일 때
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 어디서 생겼나요
+      options:
+        - 목데이터 시연 (/)
+        - Sepolia 연동 (/sepolia)
+        - 기록 맞춰 보기 (/verify)
+        - 컨트랙트
+        - 문서
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 순서
+      placeholder: "1. 사장님 화면에서 ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 결과와 실제 결과
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 브라우저와 기기
+      placeholder: Edge 131, Windows 11 / Safari, iPhone 15
+  - type: markdown
+    attributes:
+      value: 개인키, 니모닉, 실제 알바생·가게 이름은 적지 마세요. 보안 문제는 Security 탭의 비공개 제보로 알려 주세요.
