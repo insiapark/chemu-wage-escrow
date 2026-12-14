@@ -119,7 +119,10 @@ export function DemoApp({ initialView = "today" }: { initialView?: View }) {
     await gateway.execute({ type: "sign", role, value });
   });
 
-  const navigate = (target: View) => { setView(target); setError(""); };
+  // 휴대폰에서는 화면을 바꾸면 맨 위부터 보이게 한다(하단 탭과 시연 안내에서 옮겨 와도 제목부터 읽힌다).
+  const toTop = () => { if (typeof window !== "undefined") window.scrollTo({ top: 0 }); };
+  const navigate = (target: View) => { setView(target); setError(""); toTop(); };
+  const switchRole = (next: Role) => { setRole(next); setError(""); toTop(); };
   const step = demoStep(state);
   const secondsLeft = secondsUntil(state.payday, now);
   const setPaydaySoon = (then?: () => void) => void run("급여일을 20초 뒤로 정했어요", async () => {
@@ -139,14 +142,19 @@ export function DemoApp({ initialView = "today" }: { initialView?: View }) {
   };
   const stepViewLabel = step.view === "clock" ? (step.role ?? role) === "worker" ? "출퇴근" : "근무 확정" : { today: "오늘", contract: "근로계약", vault: "보관함", pay: "급여", verify: "기록 맞춰 보기", clock: "" }[step.view];
   const onStepScreen = (!step.role || step.role === role) && step.view === view;
+  // short는 휴대폰 하단 탭에 쓰는 짧은 이름이다. 버튼의 접근 가능한 이름은 늘 label이다.
   const nav = [
-    { id: "today" as const, label: "오늘", icon: Home },
-    { id: "contract" as const, label: "근로계약", icon: FileText },
-    { id: "clock" as const, label: role === "worker" ? "출퇴근" : "근무 확정", icon: Clock3 },
-    { id: "vault" as const, label: "보관함", icon: LockKeyhole },
-    { id: "pay" as const, label: "급여", icon: Wallet },
-    { id: "verify" as const, label: "기록 맞춰 보기", icon: ShieldCheck },
+    { id: "today" as const, label: "오늘", short: "오늘", icon: Home },
+    { id: "contract" as const, label: "근로계약", short: "계약", icon: FileText },
+    { id: "clock" as const, label: role === "worker" ? "출퇴근" : "근무 확정", short: role === "worker" ? "출퇴근" : "확정", icon: Clock3 },
+    { id: "vault" as const, label: "보관함", short: "보관함", icon: LockKeyhole },
+    { id: "pay" as const, label: "급여", short: "급여", icon: Wallet },
+    { id: "verify" as const, label: "기록 맞춰 보기", short: "맞춰 보기", icon: ShieldCheck },
   ];
+  const roleSwitch = (extra = "") => <div className={`role-switch ${extra}`} role="group" aria-label="앱 역할 선택">
+    <button type="button" aria-pressed={role === "worker"} onClick={() => switchRole("worker")}>알바생</button>
+    <button type="button" aria-pressed={role === "employer"} onClick={() => switchRole("employer")}>사장님</button>
+  </div>;
   const stage = state.contract.status !== "agreed" ? 0 : state.attendance.status === "scheduled" ? 1 : state.attendance.status === "working" ? 2 : state.attendance.status === "pending" ? 3 : state.attendance.status === "locked" ? 4 : 5;
   const currentTitle = nav.find(item => item.id === view)?.label;
   const signature = state.signatures[role];
@@ -158,11 +166,12 @@ export function DemoApp({ initialView = "today" }: { initialView?: View }) {
     : attendance === "locked" ? role === "worker" ? "사장님이 근무를 확정했어요" : "근무를 확정했어요"
     : role === "worker" ? "월급과 함께 들어왔어요" : "월급과 함께 A님에게 나갔어요";
 
-  return <div className="workspace">
+  return <div className={`workspace demo-workspace ${ready && presenter ? "has-guide" : ""}`}>
     <a href="#app-content" className="skip-link">본문으로 이동</a>
     <header className="workspace-header">
       <a className="brand" href="/" aria-label="체무 홈"><span className="brand-symbol"><LockKeyhole size={23} strokeWidth={2.2} /></span><span>체무<span className="brand-dot">.</span></span></a>
       <span className="header-caption">일한 만큼, 차곡차곡</span>
+      {roleSwitch("header-role")}
       <div className="header-actions"><span className="mode-label">시연 버전</span>
         <button className="wallet-button" type="button" disabled={!!pending} onClick={() => {
           if (account.isConnected) disconnect();
@@ -175,11 +184,8 @@ export function DemoApp({ initialView = "today" }: { initialView?: View }) {
     <div className="workspace-body">
       <aside className="sidebar">
         <div className="sidebar-label">나의 체무</div>
-        <div className="role-switch" role="group" aria-label="앱 역할 선택">
-          <button type="button" aria-pressed={role === "worker"} onClick={() => { setRole("worker"); setError(""); }}>알바생</button>
-          <button type="button" aria-pressed={role === "employer"} onClick={() => { setRole("employer"); setError(""); }}>사장님</button>
-        </div>
-        <nav aria-label="주 메뉴">{nav.map(item => <button type="button" key={item.id} className={`nav-item ${view === item.id ? "selected" : ""}`} aria-current={view === item.id ? "page" : undefined} onClick={() => navigate(item.id)}><item.icon size={20} /><span>{item.label}</span>{view === item.id && <span className="nav-indicator" />}</button>)}</nav>
+        {roleSwitch("sidebar-role")}
+        <nav aria-label="주 메뉴">{nav.map(item => <button type="button" key={item.id} className={`nav-item ${view === item.id ? "selected" : ""}`} aria-label={item.label} aria-current={view === item.id ? "page" : undefined} onClick={() => navigate(item.id)}><item.icon size={20} aria-hidden="true" /><span className="nav-label">{item.label}</span><span className="nav-short" aria-hidden="true">{item.short}</span>{view === item.id && <span className="nav-indicator" />}</button>)}</nav>
         <div className="sidebar-bottom"><div className="tiny-store"><Store size={18} /><span>새싹편의점 연희점<small>함께 확인하는 근무 기록</small></span></div><a href="/reference/wireframe/demo.html" target="_blank" rel="noreferrer"><Play size={16} />기존 1분 시연 보기<ArrowUpRight size={14} /></a><button type="button" onClick={() => setResetting(true)}><RotateCcw size={16} />시연 처음부터 시작</button></div>
       </aside>
 
@@ -247,7 +253,7 @@ export function DemoApp({ initialView = "today" }: { initialView?: View }) {
     </div>
     {notice && <div className="toast" role="status"><Check size={18} />{notice}</div>}
 
-    {settings && <Dialog title="시연 설정" onClose={() => setSettings(false)}><p className="helper">여기에서 바꾼 값은 발표용 모의 환경에만 적용돼요.</p><label className="field-label" htmlFor="distance">가게와의 거리</label><select id="distance" value={distance ?? "unknown"} onChange={event => setDistance(event.target.value === "unknown" ? null : Number(event.target.value))}><option value="12">12m · 출퇴근할 수 있어요</option><option value="45">45m · 출퇴근할 수 없어요</option><option value="unknown">위치를 찾지 못함</option></select><div className="settings-section"><h3>급여일 입금 시연</h3><p className="helper">현재: {date(state.payday)}<br />{state.attendance.status === "locked" ? "이 앱을 열어 두면 정한 때에 누르지 않아도 들어와요." : state.received > 0 ? "이미 들어왔어요. 처음부터 다시 하면 또 정할 수 있어요." : "오늘 일당을 보관한 뒤 정할 수 있어요."}</p><Button secondary disabled={!!pending || state.attendance.status !== "locked"} onClick={() => setPaydaySoon()}>급여일을 20초 뒤로 정하기</Button></div><div className="settings-section"><h3>발표자 안내</h3><label className="checkbox-row"><input type="checkbox" checked={presenter} onChange={event => togglePresenter(event.target.checked)} />화면 위에 시연 단계와 바로 가기 보이기</label></div><div className="settings-section"><h3>시연 다시 시작</h3><Button secondary disabled={!!pending} onClick={() => { setSettings(false); setResetting(true); }}>시연 처음부터 시작</Button></div><div className="settings-section"><h3>오류 재현</h3><Button secondary disabled={failureArmed || !!pending} onClick={() => { gateway.failNext(); setFailureArmed(true); }}>{failureArmed ? "다음 요청이 한 번 실패해요" : "다음 요청 한 번 실패시키기"}</Button></div><div className="settings-section"><h3>실제 지갑으로 서명할 때</h3><p className="helper">EIP-712 규격은 연동 전 초안이에요. 두 주소를 먼저 설정한 뒤 각 지갑으로 서명해 주세요.</p>{(["worker", "employer"] as const).map(item => <label key={item} className="field-label">{item === "worker" ? "알바생 지갑" : "사장님 지갑"}<input value={addresses[item]} onChange={event => setAddresses({ ...addresses, [item]: event.target.value })} spellCheck={false} /></label>)}<Button secondary disabled={!!pending || !!state.signatures.worker || !!state.signatures.employer} onClick={() => void run("지갑 주소를 저장했어요", () => gateway.execute({ type: "set-participants", worker: addresses.worker as Address, employer: addresses.employer as Address }))}>두 지갑 주소 저장하기</Button></div></Dialog>}
+    {settings && <Dialog title="시연 설정" onClose={() => setSettings(false)}><p className="helper">여기에서 바꾼 값은 발표용 모의 환경에만 적용돼요.</p><label className="field-label" htmlFor="distance">가게와의 거리</label><select id="distance" value={distance ?? "unknown"} onChange={event => setDistance(event.target.value === "unknown" ? null : Number(event.target.value))}><option value="12">12m · 출퇴근할 수 있어요</option><option value="45">45m · 출퇴근할 수 없어요</option><option value="unknown">위치를 찾지 못함</option></select><div className="settings-section"><h3>급여일 입금 시연</h3><p className="helper">현재: {date(state.payday)}<br />{state.attendance.status === "locked" ? "이 앱을 열어 두면 정한 때에 누르지 않아도 들어와요." : state.received > 0 ? "이미 들어왔어요. 처음부터 다시 하면 또 정할 수 있어요." : "오늘 일당을 보관한 뒤 정할 수 있어요."}</p><Button secondary disabled={!!pending || state.attendance.status !== "locked"} onClick={() => setPaydaySoon()}>급여일을 20초 뒤로 정하기</Button></div><div className="settings-section"><h3>발표자 안내</h3><label className="checkbox-row"><input type="checkbox" checked={presenter} onChange={event => togglePresenter(event.target.checked)} />시연 단계와 바로 가기 보이기</label></div><div className="settings-section"><h3>시연 다시 시작</h3><Button secondary disabled={!!pending} onClick={() => { setSettings(false); setResetting(true); }}>시연 처음부터 시작</Button></div><div className="settings-section"><h3>오류 재현</h3><Button secondary disabled={failureArmed || !!pending} onClick={() => { gateway.failNext(); setFailureArmed(true); }}>{failureArmed ? "다음 요청이 한 번 실패해요" : "다음 요청 한 번 실패시키기"}</Button></div><div className="settings-section"><h3>실제 지갑으로 서명할 때</h3><p className="helper">EIP-712 규격은 연동 전 초안이에요. 두 주소를 먼저 설정한 뒤 각 지갑으로 서명해 주세요.</p>{(["worker", "employer"] as const).map(item => <label key={item} className="field-label">{item === "worker" ? "알바생 지갑" : "사장님 지갑"}<input value={addresses[item]} onChange={event => setAddresses({ ...addresses, [item]: event.target.value })} spellCheck={false} /></label>)}<Button secondary disabled={!!pending || !!state.signatures.worker || !!state.signatures.employer} onClick={() => void run("지갑 주소를 저장했어요", () => gateway.execute({ type: "set-participants", worker: addresses.worker as Address, employer: addresses.employer as Address }))}>두 지갑 주소 저장하기</Button></div></Dialog>}
     {resetting && <Dialog title="시연을 처음부터 시작할까요?" onClose={() => setResetting(false)}><p>이 브라우저의 계약, 근무 기록, 서명과 모의 거래가 초기화돼요.</p><div className="dialog-actions"><Button secondary onClick={() => setResetting(false)}>닫기</Button><Button disabled={!!pending} onClick={restart}>처음부터 시작하기</Button></div></Dialog>}
   </div>;
 }
