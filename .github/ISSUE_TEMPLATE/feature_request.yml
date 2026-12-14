@@ -1,0 +1,26 @@
+name: 기능 제안 / Feature request
+description: 알바생이나 사장님에게 필요한 기능을 제안할 때
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: who
+    attributes:
+      label: 누구를 위한 기능인가요
+      options:
+        - 알바생
+        - 사장님
+        - 둘 다
+        - 개발자
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 지금 막히는 점
+      description: 체불이나 기록 문제에서 어떤 상황이 불편한지 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 바라는 동작

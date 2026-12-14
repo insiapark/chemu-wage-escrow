@@ -1,4 +1,5 @@
 import { DEMO } from "./fixtures";
+import { monthDay, won } from "./format";
 import type { DemoCommand, DemoState } from "./types";
 
 export class DemoError extends Error {
@@ -36,27 +37,27 @@ export function transition(current: DemoState, command: DemoCommand, timestamp =
       s.contract.includesWeeklyAllowance = command.includesWeeklyAllowance;
       s.contract.status = "review";
       s.contract.revision += 1;
-      message = "사장님이 근로계약을 보냈어요";
+      message = s.contract.revision > 1 && command.includesWeeklyAllowance ? "사장님이 계약서에 주휴수당을 넣었어요" : "사장님이 근로계약을 보냈어요";
       break;
     }
     case "request-revision":
       requireCondition(s.contract.status === "review", "확인할 계약이 없어요.");
       s.contract.status = "revision-requested";
-      message = "A님이 계약 수정을 요청했어요";
+      message = "A님이 계약을 고쳐 달라고 요청했어요";
       break;
     case "agree-contract":
       requireCondition(s.contract.status === "review", "확인할 계약이 없어요.");
-      requireCondition(s.contract.includesWeeklyAllowance, "주휴수당을 포함한 계약을 먼저 받아 주세요.");
+      requireCondition(s.contract.includesWeeklyAllowance, "주휴수당이 들어간 계약을 받으면 확정할 수 있어요.");
       s.contract.status = "agreed";
-      message = "A님이 수정된 근로계약에 동의했어요";
+      message = "계약이 확정됐어요";
       break;
     case "check-in":
-      requireCondition(s.contract.status === "agreed", "근로계약에 먼저 동의해 주세요.");
+      requireCondition(s.contract.status === "agreed", "근로계약을 먼저 확정해 주세요.");
       requireCondition(s.attendance.status === "scheduled", "이미 출근 기록이 있어요.");
       requireCondition(Number.isFinite(command.distance) && command.distance >= 0 && command.distance <= 30, "가게 30m 안에서 출근할 수 있어요.");
       s.attendance.checkIn = DEMO.checkIn;
       s.attendance.status = "working";
-      message = "A님이 오후 10시에 출근했어요";
+      message = "A님이 오후 10:00에 출근했어요";
       break;
     case "check-out":
       requireCondition(s.attendance.status === "working", "출근 기록을 먼저 남겨 주세요.");
@@ -64,13 +65,13 @@ export function transition(current: DemoState, command: DemoCommand, timestamp =
       s.attendance.checkOut = DEMO.checkOut;
       s.attendance.wage = dailyWage(s.attendance.checkIn!, DEMO.checkOut, s.attendance.breakMinutes, s.attendance.hourlyWage);
       s.attendance.status = "pending";
-      message = "A님이 오전 8시에 퇴근했어요. 사장님 확정을 기다려요";
+      message = "A님이 오전 8:00에 퇴근했어요. 근무를 확정해 주세요";
       break;
     case "deposit":
       requireCondition(Number.isSafeInteger(command.amount) && command.amount > 0 && command.amount <= 10_000_000, "1원부터 1,000만 원까지 정수로 입력해 주세요.");
       s.available += command.amount;
       receipt("deposit", command.amount);
-      message = `${command.amount.toLocaleString("ko-KR")}원을 연습 보관함에 채웠어요`;
+      message = `${won(command.amount)}을 연습 보관함에 채웠어요`;
       break;
     case "sign": {
       requireCondition(s.attendance.status === "pending", "퇴근한 기록에 서명할 수 있어요.");
@@ -86,7 +87,7 @@ export function transition(current: DemoState, command: DemoCommand, timestamp =
       requireCondition(s.attendance.status === "pending", "확정 대기 중인 근무가 없어요.");
       requireCondition(s.signatures.worker && s.signatures.employer, "두 사람의 근무 기록 서명이 필요해요.");
       requireCondition(!s.usedNonces.includes(s.attendance.nonce), "이미 확정한 근무예요.");
-      requireCondition(s.available >= s.attendance.wage, "채워 둔 돈이 모자라요. 보관함을 먼저 채워 주세요.");
+      requireCondition(s.available >= s.attendance.wage, `채워 둔 돈이 모자라요. ${won(s.attendance.wage - s.available)}을 더 채우면 돼요.`);
       requireCondition(/^[0-9a-f]{64}$/.test(command.recordHash), "기록 지문을 다시 만들어 주세요.");
       s.available -= s.attendance.wage;
       s.locked += s.attendance.wage;
@@ -95,7 +96,7 @@ export function transition(current: DemoState, command: DemoCommand, timestamp =
       s.recordHash = command.recordHash;
       s.sealedRecord = command.sealedRecord;
       receipt("lock", s.attendance.wage);
-      message = "A님의 일당 92,880원을 보관했어요";
+      message = `사장님이 ${monthDay(s.attendance.workDate)} 근무를 확정했어요. 체무가 ${won(s.attendance.wage)}을 보관했어요`;
       break;
     case "set-payday":
       requireCondition(s.received === 0, "이미 입금된 시연이에요. 처음부터 시작해 주세요.");
@@ -111,7 +112,7 @@ export function transition(current: DemoState, command: DemoCommand, timestamp =
       s.locked = 0;
       s.attendance.status = "paid";
       receipt("release", s.received);
-      message = "급여가 연습 계좌에 들어왔어요";
+      message = `월급 ${won(s.received)}이 들어왔어요`;
       break;
   }
   s.events.unshift({ id: `event:${s.events.length + 1}`, message, createdAt: timestamp });
