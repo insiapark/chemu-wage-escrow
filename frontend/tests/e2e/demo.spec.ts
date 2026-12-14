@@ -7,14 +7,14 @@ async function contract(page: Page) {
   await role(page, "사장님"); await nav(page, "근로계약");
   await page.getByRole("button", { name: "근로계약 보내기", exact: true }).click();
   await role(page, "알바생");
-  await expect(page.getByText("주휴수당 주 37,152원이 빠져 있어요", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "수정 요청하기" }).click();
+  await expect(page.getByRole("heading", { name: "주휴수당 한 주 37,152원이 빠져 있어요" })).toBeVisible();
+  await page.getByRole("button", { name: "고쳐 달라고 요청하기" }).click();
   await role(page, "사장님");
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "고친 계약 보내기" }).click();
+  await page.getByRole("button", { name: "주휴수당 넣고 다시 보내기" }).click();
   await role(page, "알바생");
-  await page.getByRole("button", { name: "계약에 동의하기" }).click();
-  await expect(page.getByText("동의 완료", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "계약 확정하기" }).click();
+  await expect(page.getByRole("heading", { name: "계약이 확정됐어요" })).toBeVisible();
 }
 async function lock(page: Page) {
   await contract(page); await nav(page, "출퇴근");
@@ -26,7 +26,7 @@ async function lock(page: Page) {
   await page.getByRole("button", { name: "내 기록에 연습 서명하기" }).click();
   await expect(page.getByRole("button", { name: "확정하고 보관하기" })).toBeEnabled();
   await page.getByRole("button", { name: "확정하고 보관하기" }).click();
-  await expect(page.getByRole("heading", { name: "₩92,880 보관했어요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A님 일당 92,880원을 보관했어요" })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => { await page.goto("/"); await expect(page.getByRole("heading", { name: "오늘", exact: true })).toBeVisible(); });
@@ -35,22 +35,24 @@ test("contract, shared attendance, two signatures, lock, verification, persisten
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await lock(page);
   const second = await context.newPage(); await second.goto("/");
-  await expect(second.locator(".hero-amount")).toHaveText("₩984,528");
+  await expect(second.locator(".hero-amount")).toHaveText("984,528원");
   await second.close();
-  await page.reload(); await nav(page, "기록 대조");
+  await page.reload(); await nav(page, "기록 맞춰 보기");
   await page.getByRole("button", { name: "현재 기록 불러오기" }).click();
-  await page.getByRole("button", { name: "기록 대조하기", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "보관한 기록과 일치해요" })).toBeVisible();
+  await page.getByRole("button", { name: "이 기록 맞춰 보기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "확정한 기록과 같아요" })).toBeVisible();
   const original = await page.getByLabel("기록 JSON").inputValue();
   await page.getByLabel("기록 JSON").fill(original.replace('"wage": 92880', '"wage": 1'));
-  await page.getByRole("button", { name: "기록 대조하기", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "파일의 기록과 지문이 달라요" })).toBeVisible();
+  await page.getByRole("button", { name: "이 기록 맞춰 보기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "저장한 기록과 달라요", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "시연 설정" }).click();
   await page.getByRole("button", { name: "급여일을 20초 뒤로 정하기" }).click();
   await page.getByRole("dialog").getByLabel("닫기", { exact: true }).click();
-  await nav(page, "급여");
-  await expect(page.getByRole("heading", { name: "연습 계좌에 들어왔어요" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".pay-amount")).toHaveText("₩984,528");
+  await role(page, "알바생"); await nav(page, "급여");
+  await expect(page.getByRole("heading", { name: "월급 984,528원이 들어왔어요" })).toBeVisible({ timeout: 30_000 });
+  await role(page, "사장님");
+  await expect(page.getByRole("heading", { name: "A님 월급 984,528원이 나갔어요" })).toBeVisible();
+  await expect(page.locator(".pay-amount")).toHaveText("984,528원");
   expect(errors).toEqual([]);
 });
 
@@ -80,19 +82,41 @@ test("mobile navigation fits and reset requires confirmation", async ({ page }) 
   await role(page, "사장님"); await nav(page, "보관함");
   await page.getByLabel("채울 금액").fill("100000");
   await page.getByRole("button", { name: "연습 보관함 채우기" }).click();
-  await expect(page.getByText("₩550,000", { exact: true })).toBeVisible();
+  await expect(page.getByText("550,000원", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "시연 설정" }).click();
   await page.getByRole("button", { name: "시연 처음부터 시작", exact: true }).click();
   await page.getByRole("dialog").getByLabel("닫기", { exact: true }).click();
-  await expect(page.getByText("₩550,000", { exact: true })).toBeVisible();
+  await expect(page.getByText("550,000원", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "시연 설정" }).click();
   await page.getByRole("button", { name: "시연 처음부터 시작", exact: true }).click();
   await page.getByRole("button", { name: "처음부터 시작하기", exact: true }).click();
-  await expect(page.locator(".hero-amount")).toHaveText("₩891,648");
+  await expect(page.locator(".hero-amount")).toHaveText("891,648원");
+});
+
+test("presenter bar shows the step, opens its screen, and keeps role and screen after reload", async ({ page }) => {
+  const bar = page.getByRole("region", { name: "발표자 안내" });
+  await expect(bar).toContainText("시연 1/8");
+  await bar.getByRole("button", { name: "단계 화면 열기" }).click();
+  await expect(page.getByRole("heading", { name: "A님 근로계약서를 등록해 주세요" })).toBeVisible();
+  await page.getByRole("button", { name: "근로계약 보내기", exact: true }).click();
+  await expect(bar).toContainText("시연 2/8");
+  await page.reload();
+  await expect(page.getByRole("group", { name: "앱 역할 선택" }).getByRole("button", { name: "사장님", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "A님에게 근로계약을 보냈어요" })).toBeVisible();
+  await bar.getByRole("button", { name: "단계 화면 열기" }).click();
+  await expect(page.getByRole("heading", { name: "주휴수당 한 주 37,152원이 빠져 있어요" })).toBeVisible();
+  await bar.getByRole("button", { name: "처음부터 다시 하기" }).click();
+  await page.getByRole("button", { name: "처음부터 시작하기", exact: true }).click();
+  await expect(bar).toContainText("시연 1/8");
+  await page.getByRole("button", { name: "시연 설정" }).click();
+  await expect(page.getByRole("button", { name: "급여일을 20초 뒤로 정하기" })).toBeDisabled();
+  await page.getByLabel("시연 단계와 바로 가기 보이기").uncheck();
+  await page.getByRole("dialog").getByLabel("닫기", { exact: true }).click();
+  await expect(bar).toHaveCount(0);
 });
 
 test("desktop reference screenshot", async ({ page }) => {
-  await expect(page.locator(".hero-amount")).toHaveText("₩891,648");
+  await expect(page.locator(".hero-amount")).toHaveText("891,648원");
   await page.screenshot({ path: "test-results/desktop-home.png", fullPage: true });
 });
 
@@ -135,5 +159,5 @@ test("injected wallet signs the same EIP-712 record and handles user rejection",
   await role(page, "사장님");
   await page.getByRole("button", { name: "내 기록에 연습 서명하기" }).click();
   await page.getByRole("button", { name: "확정하고 보관하기" }).click();
-  await expect(page.getByRole("heading", { name: "₩92,880 보관했어요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A님 일당 92,880원을 보관했어요" })).toBeVisible();
 });
